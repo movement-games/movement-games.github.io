@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AR crazy golf</title>
+<meta name="claude:search" content="An augmented reality crazy golf game for phones where you build your own course. Through the camera you pin a tee and a cup on the real floor, outline each hole by pinning corner after corner to make its walls, and add posts, free walls, sand and water. Courses are saved on the phone. To play, pin the tee spot, aim with the crosshair and swing the phone like a putter; the ball rolls and bounces off the walls. Pass-and-play for up to four players with a scorecard. Includes a ready-made three-hole course.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud seaside crazy golf, painted onto your living room floor
+   IDEA: a builder's chalk line: you peg out the hole, then play it
+   PICTURE: the camera view with astroturf, pink rails, sand and water drawn on the floor
+   COLOUR+TYPE: real world underneath; turf green, hot pink rails, sunny yellow; Archivo Black + Archivo
+   LAYOUT: tool or score chips on top, full-screen camera, one coaching line and big pin button at the bottom */
+:root{color-scheme:dark;--ink:#fff;--pink:#ff4f8b;--yel:#ffd23f;--turf:#2fae4e;--glass:rgba(8,14,24,.66)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#0b1410;color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:800 16px Archivo,sans-serif;min-height:48px;border-radius:14px;border:0;padding:0 16px;cursor:pointer;color:#fff;background:#1d3527}
+button.y{background:var(--yel);color:#231a00}button.p{background:var(--pink)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#cam,#c{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;display:none}
+#bg{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#183626,#0b1410)}
+#top{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 0;flex-wrap:wrap;z-index:2}
+.chip{background:var(--glass);backdrop-filter:blur(8px);border-radius:99px;padding:6px 12px;font-weight:800;font-size:14px;white-space:nowrap;min-height:0;color:#fff}
+button.chip{padding:8px 13px}
+.chip.on{background:var(--yel);color:#231a00}
+#toast{position:fixed;left:50%;top:32%;transform:translate(-50%,-50%) scale(.85);font:clamp(28px,9vw,48px)/1.03 'Archivo Black',sans-serif;text-shadow:0 3px 0 #000,0 6px 26px #000c;opacity:0;transition:.2s;pointer-events:none;text-align:center;width:92%;z-index:3}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#bot{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px max(14px,env(safe-area-inset-bottom));z-index:2}
+#hint{background:var(--glass);backdrop-filter:blur(8px);border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.3}
+#hint small{display:block;opacity:.75;font-size:13px}
+#hint:empty{display:none}
+#btns{display:flex;gap:8px}#btns button{flex:1}#btns:empty{display:none}
+#sz{display:none;align-items:center;gap:8px;background:var(--glass);backdrop-filter:blur(8px);border-radius:14px;padding:6px 12px;font-size:13px}
+#sz input{flex:1;accent-color:#ffd23f}
+#ov{position:fixed;inset:0;background:rgba(5,10,8,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5;backdrop-filter:blur(6px)}
+#ov[hidden]{display:none}
+.box{background:#122019;border-radius:22px;padding:20px 18px;width:min(460px,100%);max-height:92dvh;overflow:auto;box-shadow:0 0 0 2px #2d5a3c,0 20px 50px #000;display:flex;flex-direction:column;gap:10px}
+.box h1{font:clamp(32px,10vw,46px)/1.02 'Archivo Black',sans-serif;margin:0}
+.box h2{font:22px/1.1 'Archivo Black',sans-serif;margin:4px 0 0}
+.box p{margin:0;opacity:.82}
+.box ol{margin:0;padding-left:20px}.box li{margin-bottom:4px}
+.box input[type=text]{width:100%;font:16px Archivo,sans-serif;padding:12px;border-radius:12px;border:2px solid #2d5a3c;background:#0a140e;color:#fff;-webkit-user-select:text;user-select:text}
+.pr{display:flex;gap:8px;align-items:center}.pr i{flex:none;width:14px;height:14px;border-radius:50%}
+.rw{display:flex;gap:8px}.rw>*{flex:1}
+.lbl{font-size:13px;opacity:.75}
+.crs{display:flex;gap:10px;align-items:center;background:#1a2e22;border-radius:14px;padding:10px}
+.crs svg{flex:none;width:58px;height:58px;border-radius:8px;background:#0a140e}
+.crs .t{flex:1}.crs b{display:block;font-size:17px}.crs small{opacity:.7}
+.crs button{min-height:40px;padding:0 12px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 4px;text-align:center;border-bottom:1px solid #2d5a3c;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-weight:600;opacity:.7;font-size:12px}
+.u{color:#7fe0a0;font-weight:800}.o{color:#ffb3b3}.win{color:var(--yel);font-weight:800}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.back{color:#fff;opacity:.7;font-size:14px;text-decoration:none}
+.step{display:flex;align-items:center;gap:8px}.step button{min-height:40px;width:44px;padding:0}.step b{min-width:2ch;text-align:center}
+.warn{background:#3a1420;border-radius:12px;padding:10px 12px;color:#ffd0d4;font-size:14px}
+</style></head><body>
+<div id="bg"></div><video id="cam" autoplay playsinline muted></video><canvas id="c"></canvas>
+<div id="top"></div><div id="toast"></div>
+<div id="bot"><div id="sz"><label for="szr">Size</label><input type="range" id="szr" min=".3" max="3" step=".05" value="1"><b id="szl"></b></div><div id="hint"></div><div id="btns"></div></div>
+<div id="ov"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D=Math.PI/180,EYE=1.3,VF=65,BR=.025,CR=.065,POST=.1,WALLH=.07,DEC=.5,PCOL=['#ffd23f','#4fc3ff','#ff7ad9','#8dff6a'];
+const store={get(k,d){try{const v=localStorage.getItem('mgar_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('mgar_'+k,JSON.stringify(v))}catch(e){}}};
+/* ---------- the ready-made course, in hole coordinates: tee at 0,0, +y straight ahead ---------- */
+const SAMPLE={id:'sample',name:'Living room links',sample:true,holes:[
+ {par:2,tee:[0,0],cup:[0,3.6],outline:[[-.55,-.45],[.55,-.45],[.55,4.1],[-.55,4.1]],closed:true,walls:[],posts:[[0,1.8]],sand:[],water:[]},
+ {par:3,tee:[0,0],cup:[2.5,3],outline:[[-.55,-.45],[.55,-.45],[.55,2.45],[3.05,2.45],[3.05,3.55],[-.55,3.55]],closed:true,walls:[],posts:[[1.4,3.1]],sand:[[-.1,2.95,.35]],water:[]},
+ {par:3,tee:[0,0],cup:[.55,5.2],outline:[[-1.1,-.45],[1.1,-.45],[1.1,5.8],[-1.1,5.8]],closed:true,walls:[[-1.1,3.6,.2,3.6]],posts:[[.65,1.4],[-.5,1.9]],sand:[[-.55,4.6,.35]],water:[[.45,2.7,.42]]}]};
+let courses=store.get('courses',[]),names=store.get('names',['Player 1','Player 2']);
+const allCourses=()=>[SAMPLE,...courses];
+const saveCourses=()=>store.set('courses',courses);
+
+/* ---------- sensors ---------- */
+let Xd=[1,0,0],Yd=[0,1,0],Zd=[0,0,1],oriOK=false,motOK=false,lin=0,grav=null,sw=null;
+addEventListener('deviceorientation',e=>{if(e.beta==null)return;oriOK=true;const a=(e.alpha||0)*D,b=e.beta*D,g=e.gamma*D,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+ const nx=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],ny=[-cB*sA,cA*cB,sB],nz=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
+ for(let i=0;i<3;i++){Xd[i]+=(nx[i]-Xd[i])*.4;Yd[i]+=(ny[i]-Yd[i])*.4;Zd[i]+=(nz[i]-Zd[i])*.4}});
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+ if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
+ lin=Math.hypot(...L);if(mode=='swing'&&sw){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1),gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;
+  if(!sw.t&&(lin>3.5||gy>110))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk,gy);if(lin>1.5||gy>50)sw.act=now;if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+let ac=null;const beep=(f,d,v=.12,ty='sine')=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.type=ty;o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+let tt=0;const say=(s,ms=1500)=>{const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)};
+
+/* ---------- camera + projection ---------- */
+let camOn=false;const ar=()=>camOn&&oriOK;
+async function camera(on){const v=$('cam');if(on&&!camOn){try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});v.srcObject=st;await v.play();v.style.display='block';camOn=true}catch(e){camOn=false}}
+ else if(!on&&camOn){try{v.srcObject.getTracks().forEach(x=>x.stop())}catch(e){}v.srcObject=null;v.style.display='none';camOn=false}}
+const cv=$('c'),g=cv.getContext('2d');let dpr=1,cw=0,ch=0;
+const fit=()=>{dpr=devicePixelRatio||1;cw=innerWidth;ch=innerHeight;cv.width=cw*dpr;cv.height=ch*dpr};addEventListener('resize',fit);
+// floor point under the crosshair, in world metres with you at the origin
+const ray=()=>{const v=[-Zd[0],-Zd[1],-Zd[2]];if(v[2]>-.06)return null;const k=EYE/(-v[2]);return k>30?null:[v[0]*k,v[1]*k]};
+function projW(x,y,z){const P=[x,y,z-EYE],zc=-(P[0]*Zd[0]+P[1]*Zd[1]+P[2]*Zd[2]);if(zc<.08)return null;const v=$('cam'),vw=v.videoWidth||1080,vh=v.videoHeight||1440,k=Math.max(cw/vw,ch/vh),Fp=(Math.max(vw,vh)/2)/Math.tan(VF*D/2)*k;
+ const xc=P[0]*Xd[0]+P[1]*Xd[1]+P[2]*Xd[2],yc=P[0]*Yd[0]+P[1]*Yd[1]+P[2]*Yd[2];return{x:cw/2+Fp*xc/zc,y:ch/2-Fp*yc/zc,s:Fp/zc}}
+/* the frame: local hole coords -> world. In the builder it is the identity. */
+let F={T:[0,0],d:[0,1],p:[1,0],S:1},view={cx:0,cy:3,sc:60};
+const toW=(x,y)=>[F.T[0]+F.d[0]*y*F.S+F.p[0]*x*F.S,F.T[1]+F.d[1]*y*F.S+F.p[1]*x*F.S];
+const toL=(w)=>{const rx=w[0]-F.T[0],ry=w[1]-F.T[1];return[(rx*F.p[0]+ry*F.p[1])/F.S,(rx*F.d[0]+ry*F.d[1])/F.S]};
+function Q(x,y,z=0){if(ar()){const w=toW(x,y),q=projW(w[0],w[1],z*F.S);if(q)q.s*=F.S;return q}return{x:cw/2+(x-view.cx)*view.sc,y:ch*.47-(y-view.cy)*view.sc,s:view.sc}}
+const unQ=(sx,sy)=>[view.cx+(sx-cw/2)/view.sc,view.cy-(sy-ch*.47)/view.sc];
+function fitView(pts){if(!pts.length)pts=[[0,0],[0,4]];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const w=x1-x0+1,h=y1-y0+1;view={cx:(x0+x1)/2,cy:(y0+y1)/2,sc:Math.min(cw/w,(ch*.62)/h)}}
+
+/* ---------- geometry ---------- */
+const segs=h=>{const s=[],o=h.outline;for(let i=0;i+1<o.length;i++)s.push([...o[i],...o[i+1]]);if(h.closed&&o.length>2)s.push([...o[o.length-1],...o[0]]);for(const w of h.walls)s.push(w);return s};
+const inPoly=(p,o)=>{let c=false;for(let i=0,j=o.length-1;i<o.length;j=i++){const[a,b]=o[i],[e,f]=o[j];if((b>p[1])!=(f>p[1])&&p[0]<(e-a)*(p[1]-b)/(f-b)+a)c=!c}return c};
+const hd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const holePts=h=>[h.tee,h.cup,...h.outline,...h.walls.flatMap(w=>[[w[0],w[1]],[w[2],w[3]]]),...h.posts,...h.sand,...h.water].filter(Boolean).map(p=>[p[0],p[1]]);
+
+/* ---------- drawing ---------- */
+function poly(pts,fill,stroke,lw){g.beginPath();for(let i=0;i<pts.length;i++){const q=Q(pts[i][0],pts[i][1],pts[i][2]||0);if(!q)return;i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||2;g.stroke()}}
+const circ=(cx,cy,r,n=28)=>Array.from({length:n},(_,i)=>[cx+Math.cos(i/n*6.283)*r,cy+Math.sin(i/n*6.283)*r]);
+function line(x0,y0,x1,y1,col,lw,dash){const n=ar()?16:1;g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.beginPath();let on=false;for(let i=0;i<=n;i++){const q=Q(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n);if(!q){on=false;continue}on?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);on=true}g.stroke();g.setLineDash([])}
+function wall(w,a=1){if(ar()){const n=Math.max(1,Math.ceil(hd([w[0],w[1]],[w[2],w[3]])/.5));for(let i=0;i<n;i++){const x0=w[0]+(w[2]-w[0])*i/n,y0=w[1]+(w[3]-w[1])*i/n,x1=w[0]+(w[2]-w[0])*(i+1)/n,y1=w[1]+(w[3]-w[1])*(i+1)/n;
+  poly([[x0,y0,0],[x1,y1,0],[x1,y1,WALLH],[x0,y0,WALLH]],`rgba(255,79,139,${.9*a})`)}line(w[0],w[1],w[2],w[3],`rgba(255,190,215,${a})`,2)}
+ else{g.lineCap='round';line(w[0],w[1],w[2],w[3],`rgba(255,79,139,${a})`,Math.max(4,.05*view.sc));g.lineCap='butt'}}
+function post(p,a=1){const r=p[2]||POST;if(ar()){poly(circ(p[0],p[1],r,16).map(([x,y])=>[x,y,WALLH*1.6]),`rgba(255,210,63,${a})`,'#a07c00',1.5)}else poly(circ(p[0],p[1],r,16),`rgba(255,210,63,${a})`,'#a07c00',2)}
+function flag(x,y){const b=Q(x,y,0),t=Q(x,y,.5);if(!b||!t)return;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(t.x,t.y);g.stroke();const m=Q(x+.16,y,.45),n=Q(x,y,.4);if(m&&n){g.fillStyle='#ff3b47';g.beginPath();g.moveTo(t.x,t.y);g.lineTo(m.x,m.y);g.lineTo(n.x,n.y);g.fill()}}
+function drawHole(h,a=1){const turf=`rgba(47,174,78,${(ar()?.62:1)*a})`;
+ if(h.closed&&h.outline.length>2)poly(h.outline,turf);else if(h.tee&&h.cup){const dx=h.cup[0]-h.tee[0],dy=h.cup[1]-h.tee[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*.4,ny=dx/l*.4;poly([[h.tee[0]+nx,h.tee[1]+ny],[h.cup[0]+nx,h.cup[1]+ny],[h.cup[0]-nx,h.cup[1]-ny],[h.tee[0]-nx,h.tee[1]-ny]],turf)}
+ for(const s of h.sand)poly(circ(s[0],s[1],s[2]),`rgba(232,209,138,${.9*a})`);
+ for(const s of h.water)poly(circ(s[0],s[1],s[2]),`rgba(58,143,214,${.88*a})`,`rgba(160,210,255,${a})`,1.5);
+ if(h.tee)poly([[h.tee[0]-.18,h.tee[1]-.12],[h.tee[0]+.18,h.tee[1]-.12],[h.tee[0]+.18,h.tee[1]+.12],[h.tee[0]-.18,h.tee[1]+.12]],`rgba(120,230,150,${a})`,'rgba(255,255,255,.6)',1);
+ if(h.cup){poly(circ(h.cup[0],h.cup[1],CR,16),`rgba(10,10,10,${a})`);flag(h.cup[0],h.cup[1])}
+ for(const w of segs(h))wall(w,a);for(const p of h.posts)post(p,a)}
+function ballAt(x,y,col){const q=Q(x,y,BR);if(!q)return;const r=Math.max(5,BR*q.s);const sh=Q(x,y,0);if(sh&&ar()){g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(sh.x,sh.y+r*.2,r,r*.45,0,0,7);g.fill()}
+ g.fillStyle='#fff';g.beginPath();g.arc(q.x,q.y,r,0,7);g.fill();g.strokeStyle=col;g.lineWidth=Math.max(2,r*.3);g.stroke()}
+function crosshair(lab){g.strokeStyle='#fff';g.lineWidth=2;g.shadowColor='#000';g.shadowBlur=4;g.beginPath();g.arc(cw/2,ch/2,12,0,7);g.moveTo(cw/2-22,ch/2);g.lineTo(cw/2-6,ch/2);g.moveTo(cw/2+6,ch/2);g.lineTo(cw/2+22,ch/2);g.moveTo(cw/2,ch/2-22);g.lineTo(cw/2,ch/2-6);g.moveTo(cw/2,ch/2+6);g.lineTo(cw/2,ch/2+22);g.stroke();
+ if(lab){g.font='800 15px Archivo';g.textAlign='center';g.fillStyle='#fff';g.fillText(lab,cw/2,ch/2-32)}g.shadowBlur=0}
+
+/* ---------- builder ---------- */
+const TOOLS=[['outline','Outline'],['tee','Tee'],['cup','Cup'],['wall','Wall'],['post','Post'],['sand','Sand'],['water','Water']];
+let B=null; // {course, idx, hole(world coords), tool, pending, hist}
+let cursor2D=null;
+const blank=()=>({par:2,tee:null,cup:null,outline:[],closed:false,walls:[],posts:[],sand:[],water:[]});
+function cursor(){if(ar()){const r=ray();return r}return cursor2D}
+function startBuild(course,idx){B={course,idx,hole:blank(),tool:'outline',pending:null,hist:[]};F={T:[0,0],d:[0,1],p:[1,0],S:1};mode='build';close();
+ camera(true).then(()=>{if(!ar()){fitView([[-2.5,-.5],[2.5,6]]);say('No camera: tap the map to pin',2200)}bhud()})}
+function bhud(){const h=B.hole;$('top').innerHTML=TOOLS.map(([k,l])=>`<button class="chip ${B.tool==k?'on':''}" data-t="${k}">${l}${k=='tee'&&h.tee||k=='cup'&&h.cup?' ✓':''}</button>`).join('');
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{B.tool=b.dataset.t;B.pending=null;bhud()});
+ const t=B.tool,o=h.outline,pin=ar()?'Point the crosshair at the floor and tap Pin.':'Tap the map where it goes, then tap Pin.';
+ const msg={outline:h.closed?'Outline closed. Pick another tool, or Undo to change it.':`<b>Outline:</b> pin the hole's border corner by corner${o.length?` (${o.length} so far)`:''}.<small>${pin} Close it when you're back at the start.</small>`,
+  tee:`<b>Tee:</b> where every player starts.<small>${pin} Stand behind it, facing down the hole.</small>`,cup:`<b>Cup:</b> where the hole is.<small>${pin}</small>`,
+  wall:B.pending?'<b>Wall:</b> now pin the other end.':`<b>Wall:</b> pin one end, then the other.<small>For walls inside the hole, like a barrier to go round.</small>`,
+  post:`<b>Post:</b> a round bumper.<small>${pin}</small>`,sand:B.pending?'<b>Sand:</b> now pin the edge to set its size.':'<b>Sand:</b> pin the middle, then the edge.<small>Sand slows the ball right down.</small>',
+  water:B.pending?'<b>Water:</b> now pin the edge to set its size.':'<b>Water:</b> pin the middle, then the edge.<small>In the water is a penalty shot.</small>'}[t];
+ $('hint').innerHTML=msg;
+ $('btns').innerHTML=`<button id="un" ${B.hist.length?'':'disabled'}>Undo</button>${t=='outline'&&!h.closed&&o.length>2?'<button class="p" id="cl">Close</button>':''}<button class="y" id="pn" ${t=='outline'&&h.closed?'disabled':''}>Pin</button><button id="dn">Done</button>`;
+ $('un').onclick=()=>{if(B.hist.length){B.hole=JSON.parse(B.hist.pop());B.pending=null;bhud()}};
+ if($('cl'))$('cl').onclick=()=>{B.hist.push(JSON.stringify(h));h.closed=true;beep(600,.1);bhud()};
+ $('pn').onclick=pinIt;$('dn').onclick=finishHole}
+function pinIt(){const c=cursor();if(!c){say(ar()?'Point at the floor':'Tap the map first');return}const h=B.hole,t=B.tool,snap=JSON.stringify(h);let ok=true;
+ if(t=='outline'){if(h.closed)return;if(h.outline.length>2&&hd(c,h.outline[0])<.25){h.closed=true}else h.outline.push(c)}
+ else if(t=='tee')h.tee=c;else if(t=='cup')h.cup=c;else if(t=='post')h.posts.push(c);
+ else if(t=='wall'){if(!B.pending){B.pending=c;ok=false}else{if(hd(c,B.pending)>.05)h.walls.push([...B.pending,...c]);B.pending=null}}
+ else{if(!B.pending){B.pending=c;ok=false}else{const r=Math.max(.12,hd(c,B.pending));h[t].push([...B.pending,r]);B.pending=null}}
+ if(ok)B.hist.push(snap);beep(ok?700:500,.08);buzz(30);bhud()}
+function normalise(h){// world -> hole coords: tee at origin, +y = the way you faced the tee from where you stood
+ const T=h.tee,l=Math.hypot(T[0],T[1]),d=l>.2&&ar()?[T[0]/l,T[1]/l]:[0,1],p=[d[1],-d[0]],f=w=>{const rx=w[0]-T[0],ry=w[1]-T[1];return[+(rx*p[0]+ry*p[1]).toFixed(3),+(rx*d[0]+ry*d[1]).toFixed(3)]};
+ return{par:h.par,tee:[0,0],cup:f(h.cup),outline:h.outline.map(f),closed:h.closed,walls:h.walls.map(w=>[...f([w[0],w[1]]),...f([w[2],w[3]])]),posts:h.posts.map(f),sand:h.sand.map(s=>[...f(s),s[2]]),water:h.water.map(s=>[...f(s),s[2]])}}
+function finishHole(){const h=B.hole;
+ if(!h.tee||!h.cup){ov(`<h2>Not finished</h2><p>A hole needs a ${!h.tee?'tee':''}${!h.tee&&!h.cup?' and a ':''}${!h.cup?'cup':''}.</p><button class="y" id="k">Keep building</button><button id="q">Throw this hole away</button>`);$('k').onclick=close;$('q').onclick=()=>{camera(false);editCourse(B.course)};return}
+ const d=hd(h.tee,h.cup);let par=Math.max(2,Math.min(5,Math.round(1.5+d/2.5+(h.walls.length+h.posts.length+h.water.length)*.25)));
+ ov(`<h2>Hole ${B.idx+1} done</h2><svg viewBox="0 0 100 100" style="width:140px;height:140px;align-self:center;background:#0a140e;border-radius:12px">${thumb(normalise(h))}</svg>
+  <div class="step"><span class="lbl" style="flex:1">Par</span><button id="pm">−</button><b id="pv">${par}</b><button id="pp">+</button></div>
+  <button class="y" id="sv">Save hole</button><button id="kb">Keep building</button>`);
+ $('pm').onclick=()=>{par=Math.max(1,par-1);$('pv').textContent=par};$('pp').onclick=()=>{par=Math.min(9,par+1);$('pv').textContent=par};$('kb').onclick=close;
+ $('sv').onclick=()=>{h.par=par;const n=normalise(h),c=B.course;c.holes[B.idx]=n;if(!courses.includes(c))courses.push(c);saveCourses();camera(false);mode='menu';say('Hole saved');editCourse(c)}}
+function thumb(h){const pts=holePts(h);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const s=84/Math.max(x1-x0,y1-y0,.5),ox=50-(x0+x1)/2*s,oy=50+(y0+y1)/2*s,X=x=>(ox+x*s).toFixed(1),Y=y=>(oy-y*s).toFixed(1);let o='';
+ if(h.closed&&h.outline.length>2)o+=`<polygon points="${h.outline.map(([x,y])=>X(x)+','+Y(y)).join(' ')}" fill="#2fae4e"/>`;
+ for(const c of h.sand)o+=`<circle cx="${X(c[0])}" cy="${Y(c[1])}" r="${(c[2]*s).toFixed(1)}" fill="#e8d18a"/>`;for(const c of h.water)o+=`<circle cx="${X(c[0])}" cy="${Y(c[1])}" r="${(c[2]*s).toFixed(1)}" fill="#3a8fd6"/>`;
+ for(const w of segs(h))o+=`<line x1="${X(w[0])}" y1="${Y(w[1])}" x2="${X(w[2])}" y2="${Y(w[3])}" stroke="#ff4f8b" stroke-width="2.5" stroke-linecap="round"/>`;
+ for(const p of h.posts)o+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${Math.max(2,POST*s).toFixed(1)}" fill="#ffd23f"/>`;
+ if(h.tee)o+=`<circle cx="${X(h.tee[0])}" cy="${Y(h.tee[1])}" r="3" fill="#fff"/>`;if(h.cup)o+=`<circle cx="${X(h.cup[0])}" cy="${Y(h.cup[1])}" r="3.5" fill="#111" stroke="#ff3b47" stroke-width="1.2"/>`;return o}
+
+/* ---------- menus ---------- */
+const ov=h=>{$('ov').innerHTML=`<div class="box">${h}</div>`;$('ov').hidden=false},close=()=>{$('ov').hidden=true};
+function menu(){mode='menu';camera(false);$('top').innerHTML='';$('hint').innerHTML='';$('btns').innerHTML='';$('sz').style.display='none';
+ ov(`<a class="back" href="../">‹ All games</a><h1>AR crazy golf</h1><p>Build a course on your floor through the camera, then putt it by swinging the phone like a putter.</p>
+ <h2>Courses</h2>${allCourses().map((c,i)=>`<div class="crs"><svg viewBox="0 0 100 100">${c.holes[0]?thumb(c.holes[0]):''}</svg><div class="t"><b>${esc(c.name)}</b><small>${c.holes.length} hole${c.holes.length==1?'':'s'} · par ${c.holes.reduce((a,h)=>a+h.par,0)}${c.sample?' · ready-made':''}</small></div>${c.holes.length?`<button class="y" data-play="${i}">Play</button>`:''}${c.sample?'':`<button data-edit="${i}">Edit</button>`}</div>`).join('')}
+ <button class="p" id="nc">Build a new course</button>
+ <h2>Players</h2>${names.map((n,i)=>`<div class="pr"><i style="background:${PCOL[i]}"></i><input type="text" id="n${i}" value="${esc(n)}" maxlength="14" aria-label="Player ${i+1} name"></div>`).join('')}
+ <div class="rw"><button id="add">Add player</button><button id="rem">Remove</button></div>`);
+ const keep=()=>{names=names.map((_,i)=>$('n'+i).value.trim()||'Player '+(i+1));store.set('names',names)};
+ $('add').onclick=()=>{keep();if(names.length<4){names.push('Player '+(names.length+1));menu()}};$('rem').onclick=()=>{keep();if(names.length>1){names.pop();menu()}};
+ document.querySelectorAll('[data-play]').forEach(b=>b.onclick=async()=>{keep();await perms();startGame(allCourses()[+b.dataset.play])});
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{keep();editCourse(allCourses()[+b.dataset.edit])});
+ $('nc').onclick=()=>{keep();ov(`<h2>New course</h2><input type="text" id="cn" maxlength="24" placeholder="Course name" value="My course"><p>You'll pin the first hole now. Stand still while you build each hole, and point the camera at the floor.</p><button class="y" id="go">Build hole 1</button><button id="bk">Back</button>`);
+  $('bk').onclick=menu;$('go').onclick=async()=>{const c={id:Date.now().toString(36),name:$('cn').value.trim()||'My course',holes:[]};await perms();startBuild(c,0)}}}
+function editCourse(c){mode='menu';$('top').innerHTML='';$('hint').innerHTML='';$('btns').innerHTML='';
+ ov(`<h2>${esc(c.name)}</h2>${c.holes.map((h,i)=>`<div class="crs"><svg viewBox="0 0 100 100">${thumb(h)}</svg><div class="t"><b>Hole ${i+1}</b><small>Par ${h.par}</small></div><button data-rb="${i}">Rebuild</button><button data-del="${i}">Delete</button></div>`).join('')||'<p>No holes yet.</p>'}
+ <button class="p" id="ah">Add hole ${c.holes.length+1}</button>${c.holes.length?`<button class="y" id="pl">Play it</button>`:''}<div class="rw"><button id="rn">Rename</button><button id="dc">Delete course</button></div><button id="bk">Back to courses</button>`);
+ $('ah').onclick=async()=>{await perms();startBuild(c,c.holes.length)};if($('pl'))$('pl').onclick=async()=>{await perms();startGame(c)};$('bk').onclick=menu;
+ document.querySelectorAll('[data-rb]').forEach(b=>b.onclick=async()=>{await perms();startBuild(c,+b.dataset.rb)});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{c.holes.splice(+b.dataset.del,1);saveCourses();editCourse(c)});
+ $('rn').onclick=()=>{ov(`<h2>Rename</h2><input type="text" id="cn" maxlength="24" value="${esc(c.name)}"><button class="y" id="ok">Save</button>`);$('ok').onclick=()=>{c.name=$('cn').value.trim()||c.name;if(!courses.includes(c))courses.push(c);saveCourses();editCourse(c)}};
+ $('dc').onclick=()=>{ov(`<h2>Delete ${esc(c.name)}?</h2><p>This removes the course and all its holes from this phone.</p><button class="p" id="ok">Delete</button><button id="no">Keep it</button>`);$('no').onclick=()=>editCourse(c);$('ok').onclick=()=>{courses=courses.filter(x=>x!==c);saveCourses();menu()}}}
+async function perms(){try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}beep(660,.05,.04)}
+
+/* ---------- playing ---------- */
+let mode='menu',G=null,H=null,t=0,steady=0,armT=0,ball=null,aim=[0,1],aimPt=null,placed=false,mult=1,drag=null;
+const P=()=>G.players[G.cur];
+function startGame(c){G={c,hn:0,cur:0,players:names.map(n=>({name:n,sc:[]}))};close();camera(true).then(()=>{startHole()})}
+function startHole(){H=G.c.holes[G.hn];for(const p of G.players){p.ball=[...H.tee];p.prev=[...H.tee];p.strokes=0;p.done=false}G.cur=0;
+ if(ar()){if(G.F&&G.hn>0){ov(`<h2>Hole ${G.hn+1} · Par ${H.par}</h2><p>Lay this hole out from the same tee spot, or pin a new one?</p><button class="y" id="sm">Same spot</button><button id="nw">Pin a new tee spot</button>`);$('sm').onclick=()=>{close();F={...G.F};placed=true;pass()};$('nw').onclick=()=>{close();place()}}else place()}
+ else{F={T:[0,0],d:[0,1],p:[1,0],S:1};fitView(holePts(H));placed=true;pass()}}
+function place(){mode='place';placed=false;mult=G.F?G.F.S:1;$('szr').value=mult;$('sz').style.display='flex';$('top').innerHTML=`<span class="chip">Hole ${G.hn+1}/${G.c.holes.length}</span><span class="chip">Par ${H.par}</span>`;
+ $('hint').innerHTML='Point the crosshair at the floor where the tee goes, then tap Place.<small>The hole is laid out going away from you. Stand here while you play it.</small>';
+ $('btns').innerHTML='<button class="y" id="pl">Place</button>';$('pl').onclick=()=>{const r=ray();if(!r){say('Point at the floor');return}setF(r);G.F={...F};placed=true;$('sz').style.display='none';beep(700,.1);buzz(50);pass()}}
+function setF(r,m=mult){const l=Math.hypot(r[0],r[1])||1,d=[r[0]/l,r[1]/l];F={T:r,d,p:[d[1],-d[0]],S:m}}
+$('szr').oninput=e=>{mult=+e.target.value};
+function pass(){mode='pass';const p=P();$('sz').style.display='none';
+ if(G.players.length==1&&p.strokes==0&&G.hn==0){turn();return}
+ ov(`<p>Hole ${G.hn+1} · Par ${H.par}</p>${G.players.length>1?'<p>Hand the phone to</p>':''}<h1 style="color:${PCOL[G.cur]}">${esc(p.name)}</h1><button class="y" id="rd">Ready</button>`);$('rd').onclick=()=>{close();turn()}}
+function hudPlay(){const p=P();$('top').innerHTML=`<span class="chip">Hole ${G.hn+1}/${G.c.holes.length} · Par ${H.par}</span><span class="chip on" style="background:${PCOL[G.cur]}">${esc(p.name)}</span><span class="chip">${p.strokes} shot${p.strokes==1?'':'s'}</span>`}
+const fullRoll=()=>Math.max(1.2,hd(P().ball,H.cup)*1.8);
+function turn(){mode='aim';steady=0;aimPt=null;hudPlay();const touch=!ar()||!motOK;
+ $('hint').innerHTML=touch?'Drag back from anywhere and let go to putt.<small>Further = harder. You aim the opposite way to your drag.</small>':`Point the crosshair where you want to aim, then hold still.<small>Full swing rolls about ${fullRoll().toFixed(1)} m${F.S!=1?' (at this size)':''}.</small>`;
+ $('btns').innerHTML=ar()?'<button id="mv">Move hole</button>':'';if($('mv'))$('mv').onclick=place}
+function shoot(power,yaw=0){const p=P(),ang=(Math.max(-8,Math.min(8,yaw*.03))+(Math.random()*2-1)*.8)*D,c=Math.cos(ang),s=Math.sin(ang),dx=aim[0]*c+aim[1]*s,dy=-aim[0]*s+aim[1]*c;
+ const roll=fullRoll()*Math.min(1.4,power),v=Math.sqrt(2*DEC*roll);p.prev=[...p.ball];p.strokes++;ball={x:p.ball[0],y:p.ball[1],vx:dx*v,vy:dy*v,t:0};mode='roll';hudPlay();
+ $('hint').innerHTML=ar()?'Keep the camera on the ball.':'';$('btns').innerHTML='';beep(520,.12,.22,'triangle');buzz(30)}
+function swingPower(s){return Math.max(.03,Math.max((s.peak-3)/14,(s.gpk-80)/620))}
+function phys(dt){const b=ball,ss=segs(H);let sp=Math.hypot(b.vx,b.vy);b.t+=dt;
+ const sand=H.sand.some(s=>hd([b.x,b.y],s)<s[2]),dec=DEC*(sand?5:1);const ns=Math.max(0,sp-dec*dt);if(sp>0){b.vx*=ns/sp;b.vy*=ns/sp}sp=ns;b.x+=b.vx*dt;b.y+=b.vy*dt;
+ for(const w of ss){const ax=w[0],ay=w[1],ex=w[2]-ax,ey=w[3]-ay,l2=ex*ex+ey*ey||1e-9,u=Math.max(0,Math.min(1,((b.x-ax)*ex+(b.y-ay)*ey)/l2)),cx=ax+ex*u,cy=ay+ey*u,d=Math.hypot(b.x-cx,b.y-cy);
+  if(d<BR&&d>1e-9){const nx=(b.x-cx)/d,ny=(b.y-cy)/d,vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=1.75*vn*nx;b.vy-=1.75*vn*ny;if(-vn>.15){beep(900,.04,Math.min(.25,-vn/4),'square');buzz(15)}}b.x=cx+nx*BR;b.y=cy+ny*BR}}
+ for(const q of H.posts){const r=(q[2]||POST)+BR,d=hd([b.x,b.y],q);if(d<r&&d>1e-9){const nx=(b.x-q[0])/d,ny=(b.y-q[1])/d,vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=1.8*vn*nx;b.vy-=1.8*vn*ny;beep(1200,.05,.15,'square')}b.x=q[0]+nx*r;b.y=q[1]+ny*r}}
+ const dc=hd([b.x,b.y],H.cup);if(dc<CR){if(sp<1.3)return'in';if(dc<CR*.7&&!b.lip){b.lip=1;const a=(Math.random()<.5?1:-1)*(15+Math.random()*20)*D,c=Math.cos(a),s=Math.sin(a),vx=b.vx;b.vx=(vx*c-b.vy*s)*.75;b.vy=(vx*s+b.vy*c)*.75;say('Lip out!',900)}}else if(dc>CR*1.5)b.lip=0;
+ if(H.water.some(s=>hd([b.x,b.y],s)<s[2]))return'water';
+ if(H.closed&&H.outline.length>2?!inPoly([b.x,b.y],H.outline):hd([b.x,b.y],H.tee)>25)return'out';
+ if(sp<.015||b.t>40)return'stop';return null}
+function settle(r){const p=P();mode='wait';
+ if(r=='in'){p.ball=[...H.cup];p.done=true;p.sc[G.hn]=p.strokes;say(p.strokes==1?'Hole in one!':['Albatross!','Eagle!','Birdie!','Par','Bogey','Double bogey'][p.strokes-H.par+3]||'In!',1800);[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,.15),i*100));buzz(200)}
+ else if(r=='water'||r=='out'){p.strokes++;p.ball=[...p.prev];say(r=='water'?'Splash! +1':'Over the wall! +1')}
+ else p.ball=[ball.x,ball.y];
+ ball=null;const cap=Math.max(6,H.par+3);if(!p.done&&p.strokes>=cap){p.done=true;p.sc[G.hn]=cap;say('Picked up')}hudPlay();
+ setTimeout(()=>{if(!p.done){turn();return}const n=G.players.findIndex(q=>!q.done);if(n<0){holeOver();return}G.cur=n;pass()},1500)}
+function holeOver(){mode='card';const fin=G.hn>=G.c.holes.length-1,pars=G.c.holes.map(h=>h.par),tot=p=>p.sc.reduce((a,b)=>a+(b||0),0),parTo=p=>p.sc.reduce((a,b,i)=>a+(b?pars[i]:0),0),best=Math.min(...G.players.map(tot));
+ const tp=n=>n==0?'E':n>0?'+'+n:''+n;
+ ov(`<h2>${fin?'Final card':'After hole '+(G.hn+1)}</h2>${fin?`<h1>${G.players.length>1?G.players.filter(p=>tot(p)==best).map(p=>esc(p.name)).join(' & ')+' win'+(G.players.filter(p=>tot(p)==best).length>1?'':'s')+'!':`${best} shots (${tp(best-parTo(G.players[0]))})`}</h1>`:''}
+ <div style="overflow-x:auto"><table><tr><th>Hole</th>${pars.map((_,i)=>`<th>${i+1}</th>`).join('')}<th>Tot</th></tr><tr><td style="opacity:.7">Par</td>${pars.map(p=>`<td style="opacity:.7">${p}</td>`).join('')}<td style="opacity:.7">${pars.reduce((a,b)=>a+b,0)}</td></tr>
+ ${G.players.map((p,k)=>`<tr><td class="${fin&&tot(p)==best?'win':''}"><i class="dot" style="background:${PCOL[k]}"></i>${esc(p.name)}</td>${pars.map((pa,i)=>{const s=p.sc[i];return`<td class="${s==null?'':s<pa?'u':s>pa?'o':''}">${s??'·'}</td>`}).join('')}<td><b>${tot(p)}</b> <small>${tp(tot(p)-parTo(p))}</small></td></tr>`).join('')}</table></div>
+ <button class="y" id="nx">${fin?'Play again':'Next hole'}</button>${fin?'<button id="mn">Courses</button>':''}`);
+ $('nx').onclick=()=>{close();if(fin){G.hn=0;G.players.forEach(p=>p.sc=[]);G.F=null}else G.hn++;startHole()};if(fin)$('mn').onclick=menu}
+
+/* touch: pin in 2D builder, drag-to-putt when there are no sensors */
+cv.addEventListener('pointerdown',e=>{if(mode=='build'&&!ar()){cursor2D=unQ(e.clientX,e.clientY);return}
+ if(mode=='aim'&&(!ar()||!motOK)){drag={x:e.clientX,y:e.clientY,p:0};cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,l=Math.hypot(dx,dy);drag.p=Math.min(1.3,l/(ch*.35));
+ if(l>8)aim=[-dx/l,dy/l]});
+cv.addEventListener('pointerup',()=>{if(!drag)return;const p=drag.p;drag=null;if(p>.04&&mode=='aim')shoot(p)});
+
+/* ---------- loop ---------- */
+function logic(dt){
+ if(mode=='aim'&&ar()&&motOK){const r=ray(),p=P();aimPt=r?toL(r):null;const ok=aimPt&&hd(aimPt,p.ball)>.08;
+  if(ok){const l=hd(aimPt,p.ball);aim=[(aimPt[0]-p.ball[0])/l,(aimPt[1]-p.ball[1])/l]}
+  steady=ok&&lin<1?steady+dt:Math.max(0,steady-dt*2);
+  if(steady>1.1){mode='swing';armT=performance.now();sw={t:0,peak:0,gpk:0,yaw:0};say('Putt!',900);beep(880,.15);buzz(80);$('hint').innerHTML='Swing the phone like a putter.<small>Smooth and gentle. Harder = further.</small>'}}
+ else if(mode=='swing'){const now=performance.now();if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500)){const s=sw;sw=null;shoot(swingPower(s),s.yaw)}else if(now-armT>6000){say('Too slow');turn()}}
+ else if(mode=='roll'&&ball){for(let i=0;i<8;i++){const r=phys(dt/8);if(r){settle(r);break}}}}
+function draw(){g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);$('bg').style.display=camOn?'none':'block';
+ if(mode=='build'&&B){const h=B.hole,c=cursor();drawHole(h);
+  if(!h.closed&&h.outline.length){for(const q of h.outline){const s=Q(q[0],q[1]);if(s){g.fillStyle='#ff4f8b';g.beginPath();g.arc(s.x,s.y,5,0,7);g.fill()}}
+   if(c&&B.tool=='outline'){const l=h.outline[h.outline.length-1];line(l[0],l[1],c[0],c[1],'rgba(255,79,139,.8)',3,[8,6]);if(h.outline.length>2&&hd(c,h.outline[0])<.25){const s=Q(h.outline[0][0],h.outline[0][1]);if(s){g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(s.x,s.y,12,0,7);g.stroke()}}}}
+  if(B.pending&&c){if(B.tool=='wall')wall([...B.pending,...c],.6);else poly(circ(B.pending[0],B.pending[1],Math.max(.12,hd(c,B.pending))),B.tool=='sand'?'rgba(232,209,138,.55)':'rgba(58,143,214,.55)')}
+  if(c&&!ar()){const s=Q(c[0],c[1]);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(s.x,s.y,10,0,7);g.moveTo(s.x-16,s.y);g.lineTo(s.x+16,s.y);g.moveTo(s.x,s.y-16);g.lineTo(s.x,s.y+16);g.stroke()}
+  if(ar()){const r=ray();crosshair(r?`${Math.hypot(...r).toFixed(1)} m away`:'Point at the floor')}
+  else{const s=Q(0,0);g.fillStyle='rgba(255,255,255,.7)';g.font='600 13px Archivo';g.textAlign='center';g.fillText('you',s.x,s.y+18);g.beginPath();g.arc(s.x,s.y,5,0,7);g.fill()}
+  return}
+ if(!G||!H)return;
+ if(mode=='place'&&ar()){const r=ray();if(r){const sv=F;setF(r);drawHole(H,.55);F=sv}crosshair(r?'Tee here · hole goes away from you':'Point at the floor');
+  if(r){const sv=F;setF(r);$('szl').textContent=`${(Math.max(...holePts(H).map(q=>Math.hypot(...q)))*mult).toFixed(1)} m long`;F=sv}return}
+ if(!placed)return;drawHole(H);
+ G.players.forEach((p,i)=>{if(p.done||i==G.cur)return;ballAt(p.ball[0],p.ball[1],PCOL[i])});
+ const p=P();
+ if((mode=='aim'||mode=='swing')){const b=p.ball,len=mode=='swing'?.8:(drag?.3+drag.p*1.2:.6);for(let d=.08;d<len;d+=.08)line(b[0]+aim[0]*d,b[1]+aim[1]*d,b[0]+aim[0]*(d+.03),b[1]+aim[1]*(d+.03),mode=='swing'?'#ffd23f':'rgba(255,255,255,.9)',3);
+  if(mode=='aim'&&ar()&&motOK){const q=Q(b[0],b[1],BR);if(q){g.strokeStyle='#ffd23f';g.lineWidth=5;g.beginPath();g.arc(q.x,q.y,Math.max(20,BR*q.s*2.5),-Math.PI/2,-Math.PI/2+Math.min(1,steady/1.1)*6.283);g.stroke()}crosshair()}}
+ if(ball)ballAt(ball.x,ball.y,PCOL[G.cur]);else if(!p.done)ballAt(p.ball[0],p.ball[1],PCOL[G.cur])}
+let pt=performance.now();
+function loop(now){const dt=Math.min(.04,(now-pt)/1000);pt=now;t+=dt;logic(dt);draw();requestAnimationFrame(loop)}
+window.__mg={get mode(){return mode},get G(){return G},get B(){return B},pin:pinIt,shoot};
+fit();menu();requestAnimationFrame(loop);
+}
+</script>
+</body></html>

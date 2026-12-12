@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Closest to the pin</title>
+<meta name="claude:search" content="A pass-and-play closest-to-the-pin golf game for up to six players on one phone. Every player gets the same distance and wind on each hole, picks a club and swings the phone like a club. After everyone has played, all the balls are shown on the green, the nearest wins the hole, and a match table tracks holes won and total distance. Also known as a nearest-the-pin party game.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm caddie, big numbers, a little bit of a party
+   IDEA: a yardage book page passed round the group
+   PICTURE: the distance number, then one green holding everybody's ball
+   COLOUR+TYPE: deep fairway green, white figures, one bright colour per player; Archivo Black + Archivo
+   LAYOUT: one column: who's up, the number, clubs, then the result */
+:root{color-scheme:dark;--bg:#0d2a1a;--ink:#f3fff6;--dim:#a6c9b1;--chip:#17402a;--line:#2b6141;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+button{font:800 16px Archivo,sans-serif;min-height:52px;border-radius:14px;border:0;cursor:pointer;color:var(--ink);background:var(--chip)}
+button.main{background:#fff;color:#0d2a1a}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#who{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--dim);font-size:14px;font-weight:600}
+#who .me{color:#0d2a1a;padding:4px 12px;border-radius:99px;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#big{font:clamp(64px,26vw,120px)/1 'Archivo Black',sans-serif;margin:16px 0 4px;letter-spacing:-.02em}
+#big small{font-size:.35em;color:var(--dim);margin-left:6px}
+#sub{color:var(--dim);font-size:17px;min-height:24px}
+#clubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+#clubs[hidden]{display:none}
+#clubs button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
+#clubs button small{font-weight:400;color:var(--dim);font-size:13px}
+#clubs button.sug{box-shadow:inset 0 0 0 2px var(--gold)}
+#stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+#ring{width:150px;height:150px}
+#msg{font:28px/1.1 'Archivo Black',sans-serif}
+.green{width:min(300px,80vw);aspect-ratio:1}
+#go{width:100%}
+#ov{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));gap:10px;z-index:5;overflow:auto}
+#ov[hidden]{display:none}
+#ov h1{font:clamp(36px,11vw,52px)/1 'Archivo Black',sans-serif;margin:0 0 4px}
+#ov h2{font:22px/1.1 'Archivo Black',sans-serif;margin:0}
+#ov p{color:var(--dim);margin:0 0 6px}
+.pr{display:flex;gap:8px;align-items:center}.pr i{flex:none;width:14px;height:14px;border-radius:50%}
+.pr input{font:16px Archivo,sans-serif;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0a2014;color:#fff;width:100%;-webkit-user-select:text;user-select:text}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:44px;font-size:15px}.seg button.on{background:#fff;color:#0d2a1a}
+.lbl{font-size:13px;color:var(--dim);margin-top:4px}
+table{width:100%;border-collapse:collapse;margin:4px 0 8px}td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
+th{font-size:12px;color:var(--dim);font-weight:600;text-align:right;padding:4px}
+.gold{color:var(--gold);font-weight:800}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.back{color:var(--dim);font-size:14px;text-decoration:none}
+</style></head><body>
+<div id="who"><span id="hn"></span><span class="me" id="pl"></span></div>
+<div id="big">—</div><div id="sub"></div>
+<div id="clubs"></div>
+<div id="stage"><svg id="ring" viewBox="0 0 100 100" hidden><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg><div id="msg"></div><div id="gw"></div></div>
+<button id="go" class="main" hidden>Next</button>
+<div id="ov"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CLUBS=[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
+const PCOL=['#ffd23f','#4fc3ff','#ff7ad9','#8dff6a','#ff9a3c','#c9a6ff'];
+const store={get(k,d){try{const v=localStorage.getItem('mgpin_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('mgpin_'+k,JSON.stringify(v))}catch(e){}}};
+let names=store.get('names',['Player 1','Player 2']),HOLES=store.get('holes',5),players=[],hole=0,cur=0,pin=0,wind=[0,0],club=null,phase='idle',steady=0,armT=0,sw=null,order=[];
+/* sensors */
+let lin=0,motOK=false,grav=null;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+ if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
+ lin=Math.hypot(...L);if(phase=='swing'){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);
+  const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=now;if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const P=()=>players[cur];
+const windTxt=()=>{const[h,c]=wind,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${s.toFixed(0)} m/s ${d.join(', ')}`};
+function suggest(){let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+wind[0]*.012)-pin);if(x<bd){bd=x;b=i}});return b}
+const lrls=s=>[Math.abs(s.long)<1?'pin high':`${Math.abs(s.long).toFixed(0)} m ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${Math.abs(s.side).toFixed(0)} m ${s.side>0?'right':'left'}`].join(', ');
+function green(list,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg class="green" viewBox="-30 -30 60 60" role="img" aria-label="Green with ${list.length} ball${list.length==1?'':'s'}"><circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>`+
+ list.map(o=>`<circle cx="${sc(o.s.side).toFixed(1)}" cy="${sc(-o.s.long).toFixed(1)}" r="${o.i===hl?1.6:1.2}" fill="${PCOL[o.i]}" stroke="#0d2a1a" stroke-width=".3"/>`).join('')+'</svg>'}
+/* flow */
+function newHole(){pin=Math.round(55+Math.random()*165);wind=[(Math.random()*2-1)*6,(Math.random()*2-1)*6];
+ // rotate who goes first each hole
+ order=players.map((_,i)=>(i+hole)%players.length);cur=order[0];pass()}
+function pass(){phase='pass';$('clubs').hidden=true;$('ring').hidden=true;$('go').hidden=true;$('gw').innerHTML='';
+ if(players.length==1){turn();return}
+ ov(`<p>Hole ${hole+1} of ${HOLES} · ${pin} m · ${windTxt()}</p><p>Hand the phone to</p><h1 style="color:${PCOL[cur]}">${esc(P().name)}</h1><button class="main" id="rd">Ready</button>`);$('rd').onclick=()=>{$('ov').hidden=true;turn()}}
+function turn(){phase='club';club=null;const p=P();$('pl').textContent=p.name;$('pl').style.background=PCOL[cur];$('hn').textContent=`Hole ${hole+1} of ${HOLES}`;
+ $('big').innerHTML=`${pin}<small>m</small>`;$('sub').textContent=windTxt()+' · Caddie: '+CLUBS[suggest()][0];
+ const sg=suggest();$('clubs').hidden=false;$('clubs').innerHTML=CLUBS.map(([n,d],i)=>`<button data-i="${i}" class="${i==sg?'sug':''}">${n}<small>${d} m</small></button>`).join('');
+ document.querySelectorAll('#clubs button').forEach(b=>b.onclick=()=>pick(+b.dataset.i));$('ring').hidden=true;$('gw').innerHTML='';$('go').hidden=true;$('msg').textContent='Pick your club'}
+function pick(i){club=i;$('clubs').hidden=true;phase='address';steady=0;$('ring').hidden=false;$('arc').style.stroke='#fff';$('msg').innerHTML=`${CLUBS[i][0]}<br><small style="font:16px Archivo;color:var(--dim)">Grip the phone like a club and hold still</small>`;
+ $('go').hidden=false;$('go').className='';$('go').textContent='Change club';$('go').onclick=()=>{phase='club';turn()}}
+function swingPower(s){const g=s.gpk||0;return Math.max(0,Math.max((s.peak-6)/19,(g-150)/950))}
+function shoot(){const [cn,cd]=CLUBS[club],p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
+ const carry=cd*Math.pow(eff,.9)*(1+wind[0]*.012)*(1+(Math.random()*2-1)*.03);
+ const face=Math.max(-12,Math.min(12,sw.yaw*.06+(Math.random()*2-1)*(2+over*10)));
+ const side=Math.sin(face*Math.PI/180)*carry+wind[1]*carry/40,long=carry-pin,d=Math.hypot(long,side);
+ const s={long,side,d,club:cn,carry};P().h[hole]=s;phase='result';$('ring').hidden=true;beep(220,.15,.25);buzz(40);
+ const holed=d<.6;$('big').innerHTML=holed?'Ace!':`${d.toFixed(1)}<small>m</small>`;$('sub').textContent=`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}% · carried ${carry.toFixed(0)} m`;
+ $('msg').innerHTML=`${holed?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off'}<br><small style="font:16px Archivo;color:var(--dim)">${lrls(s)}</small>`;
+ if(holed)[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,.15),i*100));
+ $('gw').innerHTML=green([{s,i:cur}],cur);
+ const k=order.indexOf(cur),last=k==order.length-1;$('go').hidden=false;$('go').className='main';
+ $('go').textContent=last?(players.length>1?'See the hole':HOLES-hole>1?'Next hole':'Final results'):`Pass to ${players[order[k+1]].name}`;
+ $('go').onclick=()=>{if(!last){cur=order[k+1];pass()}else holeResult()}}
+function holeResult(){phase='hole';const list=players.map((p,i)=>({s:p.h[hole],i})).sort((a,b)=>a.s.d-b.s.d),w=list[0];
+ if(players.length>1)players[w.i].won++;const fin=hole>=HOLES-1;
+ if(players.length==1){if(fin)final();else{hole++;newHole()}return}
+ ov(`<p>Hole ${hole+1} · ${pin} m</p><h1><span style="color:${PCOL[w.i]}">${esc(players[w.i].name)}</span> wins the hole</h1>${green(list,w.i)}
+ <table>${list.map((o,k)=>`<tr><td>${k+1}</td><td class="n"><i class="dot" style="background:${PCOL[o.i]}"></i>${esc(players[o.i].name)}</td><td>${esc(o.s.club)}</td><td class="${k?'':'gold'}">${o.s.d<.6?'Ace':o.s.d.toFixed(1)+' m'}</td></tr>`).join('')}</table>
+ ${table()}<button class="main" id="nx">${fin?'Final results':'Next hole'}</button>`);
+ $('nx').onclick=()=>{$('ov').hidden=true;if(fin)final();else{hole++;newHole()}}}
+const tot=p=>p.h.reduce((a,s)=>a+(s?s.d:0),0);
+const ranked=()=>players.map((p,i)=>({p,i})).sort((a,b)=>b.p.won-a.p.won||tot(a.p)-tot(b.p));
+function table(){return`<table><tr><th style="text-align:left">Match</th><th>Holes won</th><th>Total</th></tr>${ranked().map(({p,i},k)=>`<tr><td class="n"><i class="dot" style="background:${PCOL[i]}"></i>${esc(p.name)}</td><td>${p.won}</td><td>${tot(p).toFixed(1)} m</td></tr>`).join('')}</table>`}
+function final(){phase='end';const r=ranked(),best=p=>p.h.reduce((b,s)=>!b||s.d<b.d?s:b,null);
+ const solo=players.length==1,p0=r[0].p;
+ ov(`<p>${HOLES} holes${solo?'':' · most holes won, then lowest total distance'}</p><h1>${solo?`${tot(p0).toFixed(1)} m total`:`<span style="color:${PCOL[r[0].i]}">${esc(p0.name)}</span> wins`}</h1>
+ ${solo?`<p>Best: ${best(p0).d.toFixed(1)} m with the ${esc(best(p0).club)}. Average ${(tot(p0)/HOLES).toFixed(1)} m.</p>`:table()}
+ <table><tr><th style="text-align:left">Hole</th>${players.map((p,i)=>`<th><i class="dot" style="background:${PCOL[i]};margin:0"></i></th>`).join('')}</tr>${Array.from({length:HOLES},(_,h)=>{const m=Math.min(...players.map(p=>p.h[h].d));return`<tr><td>${h+1}</td>${players.map(p=>`<td class="${p.h[h].d==m&&!solo?'gold':''}">${p.h[h].d.toFixed(1)}</td>`).join('')}</tr>`}).join('')}</table>
+ <button class="main" id="ag">Play again</button><button id="ch">Change players</button>`);
+ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,.12),i*110));
+ $('ag').onclick=()=>start(false);$('ch').onclick=setup}
+const ov=h=>{$('ov').innerHTML=h;$('ov').hidden=false;$('ov').scrollTop=0};
+function setup(){phase='idle';ov(`<a class="back" href="../">‹ All games</a><h1>Closest to the pin</h1><p>Everyone plays the same pin and wind. Pick a club, hold still, then swing the phone like a club. Nearest the pin wins the hole.</p>
+ ${names.map((n,i)=>`<div class="pr"><i style="background:${PCOL[i]}"></i><input id="n${i}" value="${esc(n)}" maxlength="14" aria-label="Player ${i+1} name"></div>`).join('')}
+ <div class="row"><button id="add">Add player</button><button id="rem">Remove</button></div>
+ <div class="lbl">Holes</div><div class="seg">${[3,5,9].map(n=>`<button data-h="${n}" class="${HOLES==n?'on':''}">${n}</button>`).join('')}</div>
+ <button class="main" id="st">Tee it up</button>`);
+ const keep=()=>names=names.map((_,i)=>$('n'+i).value.trim()||'Player '+(i+1));
+ $('add').onclick=()=>{keep();if(names.length<6){names.push('Player '+(names.length+1));setup()}};$('rem').onclick=()=>{keep();if(names.length>1){names.pop();setup()}};
+ document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{keep();HOLES=+b.dataset.h;setup()});
+ $('st').onclick=()=>{keep();start(true)}}
+async function start(ask){store.set('names',names);store.set('holes',HOLES);
+ if(ask){try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.05,.04)}
+ players=names.map(n=>({name:n,h:[],won:0}));hole=0;$('ov').hidden=true;newHole();
+ setTimeout(()=>{if(!motOK){ov(`<h1>No motion sensors</h1><p>Open this page in Safari or Chrome on your phone and allow motion access when asked.</p><button class="main" id="rt">Try again</button>`);$('rt').onclick=setup}},900)}
+/* loop */
+let pt=performance.now();
+function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
+ if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);$('arc').style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
+  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0};$('msg').textContent='Swing!';$('go').hidden=true;$('arc').style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+ else if(phase=='swing'){if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))shoot();else if(now-armT>6000){$('arc').style.stroke='#fff';phase='address';steady=0;$('msg').textContent='Too slow. Hold still again'}}
+ requestAnimationFrame(loop)}
+setup();requestAnimationFrame(loop);
+}
+</script>
+</body></html>
