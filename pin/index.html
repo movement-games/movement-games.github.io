@@ -68,7 +68,7 @@ let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);if(phase=='swing'){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);
-  const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=now;if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
+  if(rr){sw.ig=(sw.ig||0)+(rr.gamma||0)*dt;if(lin>(sw.lpk||0)){sw.lpk=lin;sw.imp=sw.ig}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=now;if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const P=()=>players[cur];
@@ -93,7 +93,7 @@ function pick(i){club=i;$('clubs').hidden=true;phase='address';steady=0;$('ring'
 function swingPower(s){const g=s.gpk||0;return Math.max(0,Math.max((s.peak-6)/19,(g-150)/950))}
 function shoot(){const [cn,cd]=CLUBS[club],p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+wind[0]*.012)*(1+(Math.random()*2-1)*.03);
- const face=Math.max(-5,Math.min(5,sw.yaw*.03+(Math.random()*2-1)*(1.2+over*5)));
+ const face=Math.max(-5,Math.min(5,(sw.imp||0)*.045+(Math.random()*2-1)*(1+over*5)));
  const side=Math.sin(face*Math.PI/180)*carry+wind[1]*carry/40,long=carry-pin,d=Math.hypot(long,side);
  const s={long,side,d,club:cn,carry};P().h[hole]=s;phase='result';$('ring').hidden=true;beep(220,.15,.25);buzz(40);
  const holed=d<.6;$('big').innerHTML=holed?'Ace!':`${d.toFixed(1)}<small>m</small>`;$('sub').textContent=`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}% · carried ${carry.toFixed(0)} m`;
