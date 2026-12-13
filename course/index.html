@@ -106,7 +106,7 @@ addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);if(phase=='swing'){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1),putt=club==PUTTER;
   const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(putt?(lin>3.5||gy>110):(lin>8||gy>300)))sw.t=now;
-  if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk,gy);if(lin>(putt?1.5:3)||gy>(putt?50:120))sw.act=now;if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+  if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk,gy);if(lin>(putt?1.5:3)||gy>(putt?50:120))sw.act=now;if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const fanfare=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,.14),i*100));
@@ -182,13 +182,13 @@ function address(){phase='address';steady=0;$('arc').style.stroke='#fff';$('addr
  $('act').innerHTML=`<button id="bk">Change club</button>`;$('bk').onclick=turn}
 function swingPower(s){const g=s.gpk||0;return Math.max(0,club==PUTTER?Math.max((s.peak-3)/14,(g-80)/620):Math.max((s.peak-6)/19,(g-150)/950))}
 function shoot(){const p=P(),from={...p.ball},a=aimOf(p),rp={x:a.y,y:-a.x},pw=swingPower(sw),d0=dist(from,H.pin);let res;p.strokes++;beep(club==PUTTER?520:220,.15,.25);buzz(40);
- if(club==PUTTER){const sc=puttScale(p),roll=sc*Math.min(pw,1.3)*(1+(Math.random()*2-1)*.04),ang=(Math.max(-8,Math.min(8,sw.yaw*.03))+(Math.random()*2-1)*1.3)*Math.PI/180,dx=a.x*Math.cos(ang)-a.y*Math.sin(ang),dy=a.x*Math.sin(ang)+a.y*Math.cos(ang);
+ if(club==PUTTER){const sc=puttScale(p),roll=sc*Math.min(pw,1.3)*(1+(Math.random()*2-1)*.04),ang=(Math.max(-3,Math.min(3,sw.yaw*.015))+(Math.random()*2-1)*1)*Math.PI/180,dx=a.x*Math.cos(ang)-a.y*Math.sin(ang),dy=a.x*Math.sin(ang)+a.y*Math.cos(ang);
   let to={x:from.x+dx*roll,y:from.y+dy*roll};const along=(H.pin.x-from.x)*dx+(H.pin.y-from.y)*dy,u=Math.max(0,Math.min(roll,along)),cx=from.x+dx*u,cy=from.y+dy*u,miss=Math.hypot(cx-H.pin.x,cy-H.pin.y);
   let holed=dist(to,H.pin)<.3||(miss<.11&&roll>=along&&roll-along<1.8);if(holed)to={...H.pin};
   res={from,to,pw,holed,putt:true,lie:holed?'green':lieAt(H,to)};if(res.lie=='water'||res.lie=='ob'){res.lie=p.lie;res.to=from;res.pen=true}}
  else{const[cn,cd,rf]=CLUBS[club],eff=Math.min(pw/.85,1.12),over=Math.max(0,pw-1),{along,cross}=windOn(a),rough=p.lie=='rough'||p.lie=='bunker';
   const carry=cd*Math.pow(eff,.9)*(1+along*.012)*lieF(p.lie,club)*(1+(Math.random()*2-1)*(rough?.07:.03));
-  const face=Math.max(-14,Math.min(14,sw.yaw*.06+(Math.random()*2-1)*(2+over*10+(rough?2:0))));
+  const face=Math.max(-6,Math.min(6,sw.yaw*.03+(Math.random()*2-1)*(1.2+over*5+(rough?1.5:0))));
   const side=Math.sin(face*Math.PI/180)*carry+cross*carry/40,land={x:from.x+a.x*carry+rp.x*side,y:from.y+a.y*carry+rp.y*side};
   const ll=lieAt(H,land),rm={fairway:1,rough:.3,green:.55,bunker:0,water:0,ob:0}[ll],rl=carry*rf*rm,dl=dist(land,from)||1;
   let to={x:land.x+(land.x-from.x)/dl*rl,y:land.y+(land.y-from.y)/dl*rl};

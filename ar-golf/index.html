@@ -69,7 +69,7 @@ addEventListener('deviceorientation',e=>{if(e.beta==null)return;oriOK=true;const
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);if(mode=='swing'&&sw){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1),gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;
-  if(!sw.t&&(lin>3.5||gy>110))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk,gy);if(lin>1.5||gy>50)sw.act=now;if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+  if(!sw.t&&(lin>3.5||gy>110))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk,gy);if(lin>1.5||gy>50)sw.act=now;if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12,ty='sine')=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.type=ty;o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 let tt=0;const say=(s,ms=1500)=>{const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)};
@@ -135,7 +135,7 @@ const fullRoll=()=>Math.max(1,hd(M.start,M.flag)*1.8);
 function turn(){mode='aim';steady=0;chips();const touch=!ar()||!motOK;
  $('hint').innerHTML=touch?'Drag back from anywhere and let go to putt.<small>Further = harder. You aim the opposite way to your drag.</small>':`Point the crosshair where you want to aim, then hold still.<small>Stand still. A full swing rolls about ${fullRoll().toFixed(1)} m.</small>`;
  $('btns').innerHTML=!auto&&ar()?'<button id="mv">Move the flag</button>':'';if($('mv'))$('mv').onclick=()=>{M.k=0;for(const p of M.players)p.ball=null;newPin()}}
-function shoot(power,yaw=0){const ang=(Math.max(-8,Math.min(8,yaw*.03))+(Math.random()*2-1)*.8)*D,c=Math.cos(ang),s=Math.sin(ang),dx=aim[0]*c+aim[1]*s,dy=-aim[0]*s+aim[1]*c;
+function shoot(power,yaw=0){const ang=(Math.max(-3,Math.min(3,yaw*.015))+(Math.random()*2-1)*.8)*D,c=Math.cos(ang),s=Math.sin(ang),dx=aim[0]*c+aim[1]*s,dy=-aim[0]*s+aim[1]*c;
  const v=Math.sqrt(2*DEC*fullRoll()*Math.min(1.4,power));ball={x:M.start[0],y:M.start[1],vx:dx*v,vy:dy*v,t:0};mode='roll';$('hint').innerHTML=ar()?'Keep the camera on the ball.':'';$('btns').innerHTML='';beep(520,.12,.22,'triangle');buzz(30)}
 const swingPower=s=>Math.max(.03,Math.max((s.peak-3)/14,(s.gpk-80)/620));
 function phys(dt){const b=ball;let sp=Math.hypot(b.vx,b.vy);b.t+=dt;const ns=Math.max(0,sp-DEC*dt);if(sp>0){b.vx*=ns/sp;b.vy*=ns/sp}sp=ns;b.x+=b.vx*dt;b.y+=b.vy*dt;
